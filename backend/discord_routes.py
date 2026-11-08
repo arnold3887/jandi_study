@@ -51,7 +51,15 @@ async def discord_request(client: httpx.AsyncClient, method: str, path: str, bot
         logger.warning("Discord request failed: %s (%s)", method, type(exc).__name__)
         raise HTTPException(502, "Discord에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.") from exc
     if not response.is_success:
-        logger.warning("Discord API request failed: %s HTTP %s", method, response.status_code)
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        code = body.get("code") if isinstance(body, dict) else None
+        if type(code) is int and 0 <= code <= 999999999:
+            logger.warning("Discord API request failed: %s HTTP %s Discord code %s", method, response.status_code, code)
+        else:
+            logger.warning("Discord API request failed: %s HTTP %s Discord code unavailable", method, response.status_code)
     return response
 
 

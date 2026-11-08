@@ -42,6 +42,7 @@ class DiscordTests(unittest.TestCase):
         self.channels = []
         self.requests = []
         self.fail_create = False
+        self.failure_response = {"code": 50013, "message": "test-sensitive-message"}
         self.timeout_create = False
         self.fail_list = False
         self.patcher = patch.object(
@@ -64,7 +65,9 @@ class DiscordTests(unittest.TestCase):
                     return httpx.Response(503)
                 return httpx.Response(200, json=self.channels)
             if self.fail_create:
-                return httpx.Response(403, json={"message": "Missing Permissions"})
+                if isinstance(self.failure_response, bytes):
+                    return httpx.Response(403, content=self.failure_response)
+                return httpx.Response(403, json=self.failure_response)
             data = json.loads(request.content)
             self.channels.append({"id": "333", "topic": data["topic"]})
             self.overwrites = data["permission_overwrites"]
@@ -111,11 +114,26 @@ class DiscordTests(unittest.TestCase):
     def test_create_failure_and_retry(self):
         post_id = self.make_post()
         self.fail_create = True
-        self.assertEqual(self.client.post(f"/api/discord/posts/{post_id}/create").status_code, 502)
+        with self.assertLogs("discord_routes", level="WARNING") as logs:
+            self.assertEqual(self.client.post(f"/api/discord/posts/{post_id}/create").status_code, 502)
+        self.assertIn("POST HTTP 403 Discord code 50013", logs.output[0])
+        self.assertNotIn("test-sensitive-message", logs.output[0])
+        self.assertNotIn("test-bot-token", logs.output[0])
         self.assertEqual(self.client.get("/api/posts").json()[0]["discord_status"], "failed")
         self.fail_create = False
         self.assertEqual(self.client.post(f"/api/discord/posts/{post_id}/create").status_code, 200)
         self.assertEqual(len(self.channels), 1)
+
+    def test_error_logging_handles_invalid_response_without_leaking_content(self):
+        post_id = self.make_post()
+        self.fail_create = True
+        for invalid in (b"secret response", {"code": "secret response"}, [50013], {"code": True}):
+            with self.subTest(invalid=invalid):
+                self.failure_response = invalid
+                with self.assertLogs("discord_routes", level="WARNING") as logs:
+                    self.assertEqual(self.client.post(f"/api/discord/posts/{post_id}/create").status_code, 502)
+                self.assertIn("POST HTTP 403 Discord code unavailable", logs.output[0])
+                self.assertNotIn("secret response", logs.output[0])
 
     def test_ambiguous_creation_is_reconciled_without_duplicate(self):
         post_id = self.make_post()
