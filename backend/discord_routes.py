@@ -20,6 +20,8 @@ VIEW = 1 << 10
 SEND = 1 << 11
 HISTORY = 1 << 16
 MANAGE_CHANNELS = 1 << 4
+MANAGE_ROLES = 1 << 28
+ADMINISTRATOR = 1 << 3
 
 
 def now() -> datetime:
@@ -60,6 +62,55 @@ async def discord_request(client: httpx.AsyncClient, method: str, path: str, bot
         else:
             logger.warning("Discord API request failed: %s HTTP %s Discord code unavailable", method, response.status_code)
     return response
+
+
+async def log_bot_guild_permissions(
+    client: httpx.AsyncClient, bot: str, guild: str, bot_id: str
+) -> None:
+    try:
+        member = await discord_request(client, "GET", f"/guilds/{guild}/members/{bot_id}", bot)
+        roles = await discord_request(client, "GET", f"/guilds/{guild}/roles", bot)
+    except HTTPException:
+        logger.warning("Discord bot guild permissions: unavailable (request failed)")
+        return
+    if member.status_code != 200 or roles.status_code != 200:
+        logger.warning("Discord bot guild permissions: unavailable (API error)")
+        return
+    try:
+        member_data = member.json()
+        role_data = roles.json()
+        if not isinstance(member_data, dict) or not isinstance(member_data.get("roles"), list):
+            raise ValueError("Invalid member roles")
+        role_ids = member_data["roles"]
+        if not all(isinstance(role_id, str) for role_id in role_ids) or not isinstance(role_data, list):
+            raise ValueError("Invalid role data")
+        required_ids = set(role_ids) | {guild}
+        permissions = 0
+        found_ids = set()
+        for role in role_data:
+            if not isinstance(role, dict) or not isinstance(role.get("id"), str):
+                raise ValueError("Invalid role")
+            if role["id"] in required_ids:
+                bits = role.get("permissions")
+                if not isinstance(bits, str) or not bits.isascii() or not bits.isdigit():
+                    raise ValueError("Invalid permissions")
+                permissions |= int(bits)
+                found_ids.add(role["id"])
+        if found_ids != required_ids:
+            raise ValueError("Missing role")
+    except (ValueError, TypeError):
+        logger.warning("Discord bot guild permissions: unavailable (invalid API response)")
+        return
+    admin = bool(permissions & ADMINISTRATOR)
+    def enabled(bit: int) -> bool:
+        return admin or bool(permissions & bit)
+
+    logger.warning(
+        "Discord bot guild permissions: administrator=%s manage_channels=%s manage_roles=%s "
+        "view_channel=%s send_messages=%s read_message_history=%s",
+        admin, enabled(MANAGE_CHANNELS), enabled(MANAGE_ROLES),
+        enabled(VIEW), enabled(SEND), enabled(HISTORY),
+    )
 
 
 @router.post("/posts/{post_id}/create")
@@ -107,13 +158,14 @@ async def create_channel(
                 me = await discord_request(client, "GET", "/users/@me", bot)
                 if me.status_code != 200:
                     raise HTTPException(502, "Discord 봇 정보를 확인할 수 없습니다.")
+                bot_id = me.json()["id"]
                 payload = {
                     "name": f"study-{marker[:12]}",
                     "type": 0,
                     "topic": f"jandistudy:{marker}",
                     "permission_overwrites": [
                         {"id": guild, "type": 0, "deny": str(VIEW), "allow": "0"},
-                        {"id": me.json()["id"], "type": 1,
+                        {"id": bot_id, "type": 1,
                          "allow": str(VIEW | SEND | HISTORY | MANAGE_CHANNELS), "deny": "0"},
                     ],
                 }
@@ -122,6 +174,8 @@ async def create_channel(
                 if response.status_code not in (200, 201):
                     if 400 <= response.status_code < 500:
                         status = "failed"
+                    if response.status_code == 403:
+                        await log_bot_guild_permissions(client, bot, guild, bot_id)
                     raise HTTPException(502, "Discord 채널 생성에 실패했습니다. 봇 권한과 서버 설정을 확인해 주세요.")
                 channel_id = response.json()["id"]
             conn.execute(

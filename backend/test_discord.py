@@ -45,6 +45,11 @@ class DiscordTests(unittest.TestCase):
         self.failure_response = {"code": 50013, "message": "test-sensitive-message"}
         self.timeout_create = False
         self.fail_list = False
+        self.member_response = {"roles": ["777"]}
+        self.roles_response = [
+            {"id": "222", "permissions": str(discord_routes.VIEW)},
+            {"id": "777", "permissions": str(discord_routes.MANAGE_CHANNELS | discord_routes.MANAGE_ROLES | discord_routes.SEND)},
+        ]
         self.patcher = patch.object(
             discord_routes.httpx, "AsyncClient",
             side_effect=lambda **kwargs: real_async_client(transport=httpx.MockTransport(self.handle), **kwargs),
@@ -78,6 +83,10 @@ class DiscordTests(unittest.TestCase):
             return httpx.Response(200, json={"access_token": "temporary"})
         if path == "/api/v10/users/@me":
             return httpx.Response(200, json={"id": "444" if request.headers["authorization"].startswith("Bot ") else "555"})
+        if path == "/api/v10/guilds/222/members/444":
+            return httpx.Response(200, json=self.member_response)
+        if path == "/api/v10/guilds/222/roles":
+            return httpx.Response(200, json=self.roles_response)
         if path == "/api/v10/guilds/222/members/555":
             return httpx.Response(201, json={})
         if path == "/api/v10/channels/333/permissions/555":
@@ -123,10 +132,32 @@ class DiscordTests(unittest.TestCase):
         self.assertIn("POST HTTP 403 Discord code 50013", logs.output[0])
         self.assertNotIn("test-sensitive-message", logs.output[0])
         self.assertNotIn("test-bot-token", logs.output[0])
+        self.assertIn("manage_channels=True", logs.output[-1])
+        self.assertIn("manage_roles=True", logs.output[-1])
+        self.assertIn("view_channel=True", logs.output[-1])
+        self.assertIn("send_messages=True", logs.output[-1])
+        self.assertIn("read_message_history=False", logs.output[-1])
+        self.assertNotIn("777", "\n".join(logs.output))
         self.assertEqual(self.client.get("/api/posts").json()[0]["discord_status"], "failed")
         self.fail_create = False
         self.assertEqual(self.client.post(f"/api/discord/posts/{post_id}/create").status_code, 200)
         self.assertEqual(len(self.channels), 1)
+
+    def test_permission_diagnostics_admin_and_invalid_data(self):
+        post_id = self.make_post()
+        self.fail_create = True
+        self.roles_response[1]["permissions"] = str(discord_routes.ADMINISTRATOR)
+        with self.assertLogs("discord_routes", level="WARNING") as logs:
+            response = self.client.post(f"/api/discord/posts/{post_id}/create")
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("administrator=True", logs.output[-1])
+        self.assertIn("read_message_history=True", logs.output[-1])
+        self.roles_response = [{"id": "222", "permissions": "0"}]
+        with self.assertLogs("discord_routes", level="WARNING") as logs:
+            response = self.client.post(f"/api/discord/posts/{post_id}/create")
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("unavailable (invalid API response)", logs.output[-1])
+        self.assertEqual(self.client.get("/api/posts").json()[0]["discord_status"], "failed")
 
     def test_error_logging_handles_invalid_response_without_leaking_content(self):
         post_id = self.make_post()
