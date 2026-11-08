@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>팀원 모집 게시판 - 잔디 스터디</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a class="logo" href="index.html">🌱 잔디 스터디</a>
+      <nav>
+        <a href="profile.html">프로필 조회</a>
+        <a href="board.html" class="active">팀원 모집 게시판</a>
+        <a href="attendance.html">Daily Commit 출석 인증</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h2>팀원 모집 게시판</h2>
+    <p class="desc">역할별로 팀원을 모집해요. (GitHub로 로그인하면 글을 쓸 수 있고, 내가 쓴 글만 수정/삭제할 수 있어요)</p>
+
+    <div class="toolbar">
+      <select id="filter-role">
+        <option value="">전체 역할</option>
+        <option>프론트엔드</option>
+        <option>백엔드</option>
+        <option>디자인</option>
+        <option>기획</option>
+        <option>데이터/AI</option>
+        <option>기타</option>
+      </select>
+      <button id="btn-new">+ 모집글 작성</button>
+    </div>
+
+    <div id="post-form-wrap" class="card hidden" style="margin-bottom:16px">
+      <form id="post-form" class="form-grid">
+        <input type="hidden" id="f-id" />
+        <div>
+          <label for="f-title">제목</label>
+          <input id="f-title" maxlength="60" required style="width:100%" />
+        </div>
+        <div class="row">
+          <div style="flex:1;min-width:160px">
+            <label for="f-role">모집 역할</label>
+            <select id="f-role" style="width:100%">
+              <option>프론트엔드</option>
+              <option>백엔드</option>
+              <option>디자인</option>
+              <option>기획</option>
+              <option>데이터/AI</option>
+              <option>기타</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="f-content">내용</label>
+          <textarea id="f-content" maxlength="1000" required></textarea>
+        </div>
+        <div>
+          <label for="f-kakao">카카오톡 오픈채팅방 URL</label>
+          <input id="f-kakao" type="url" placeholder="https://open.kakao.com/o/..." style="width:100%" />
+        </div>
+        <div class="row">
+          <button type="submit">저장</button>
+          <button type="button" id="btn-cancel" class="ghost">취소</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="posts" class="posts"></div>
+  </main>
+
+  <footer>대학생을 위한 GitHub 잔디 기반 팀원 모집 & 스터디 인증 플랫폼</footer>
+
+  <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.4/kakao.min.js"
+    integrity="sha384-BGX7Wb16GmRFagri4bLJV2DgipVZaU2AI812GZtHtHzzDQJnfHasDXN5houxv45w"
+    crossorigin="anonymous"></script>
+  <script src="common.js"></script>
+  <script src="kakao.js"></script>
+  <script>
+    function openForm(post) {
+      if (!me) return alert("GitHub 로그인이 필요해요.");
+      $("post-form").reset();
+      $("f-id").value = post ? post.id : "";
+      if (post) {
+        $("f-title").value = post.title;
+        $("f-role").value = post.role;
+        $("f-content").value = post.content;
+        $("f-kakao").value = post.kakao_url || "";
+      }
+      $("post-form-wrap").classList.remove("hidden");
+      $("f-title").focus();
+    }
+
+    function closeForm() {
+      $("post-form-wrap").classList.add("hidden");
+    }
+
+    $("btn-new").addEventListener("click", () => openForm(null));
+    $("btn-cancel").addEventListener("click", closeForm);
+    $("filter-role").addEventListener("change", renderPosts);
+
+    $("post-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const kakao = $("f-kakao").value.trim();
+      if (kakao && !kakao.startsWith("https://open.kakao.com/")) {
+        return alert("카카오 오픈채팅방 URL(https://open.kakao.com/...)만 입력할 수 있어요.");
+      }
+
+      const id = $("f-id").value;
+      const data = {
+        title: $("f-title").value.trim(),
+        role: $("f-role").value,
+        content: $("f-content").value.trim(),
+        kakao_url: kakao || null,
+      };
+
+      try {
+        if (id) {
+          await api(`/api/posts/${id}`, { method: "PUT", body: data });
+        } else {
+          await api("/api/posts", { method: "POST", body: data });
+        }
+        closeForm();
+        await renderPosts();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    async function renderPosts() {
+      const role = $("filter-role").value;
+      const box = $("posts");
+      let posts;
+      try {
+        posts = await api("/api/posts" + (role ? `?role=${encodeURIComponent(role)}` : ""));
+      } catch (err) {
+        box.replaceChildren(el("div", err.message, "card msg error"));
+        return;
+      }
+      box.replaceChildren();
+
+      if (posts.length === 0) {
+        box.append(el("div", "아직 모집글이 없어요. 첫 글을 작성해 보세요!", "card muted"));
+        return;
+      }
+
+      posts.forEach((p) => {
+        const card = el("div", undefined, "card post");
+        const head = el("h4", p.title);
+        const meta = el("div");
+        meta.append(el("span", p.role, "tag"), el("span", `@${p.github} · ${formatDate(p.created_at)}`, "muted"));
+        const actions = el("div", undefined, "post-actions");
+
+        const profileLink = el("a", "프로필 보기", "kakao-btn");
+        profileLink.href = `profile.html?user=${encodeURIComponent(p.github)}`;
+        profileLink.style.background = "#fff";
+        profileLink.style.border = "1px solid var(--border)";
+        actions.append(profileLink);
+
+        if (p.kakao_url) {
+          const kakao = el("a", "카카오톡 오픈채팅 참여", "kakao-btn");
+          kakao.href = p.kakao_url;
+          kakao.target = "_blank";
+          kakao.rel = "noopener noreferrer";
+          actions.append(kakao);
+        }
+
+        const shareBtn = el("button", "카카오톡 공유", "small ghost");
+        shareBtn.addEventListener("click", () => sharePost(p));
+        actions.append(shareBtn);
+
+        // 내가 쓴 글에만 수정/삭제 버튼을 보여줘요. (실제 권한 확인은 서버가 해요)
+        if (me && me.toLowerCase() === p.github.toLowerCase()) {
+          const editBtn = el("button", "수정", "small ghost");
+          editBtn.addEventListener("click", () => openForm(p));
+          const delBtn = el("button", "삭제", "small danger");
+          delBtn.addEventListener("click", async () => {
+            if (!confirm("이 모집글을 삭제할까요?")) return;
+            try {
+              await api(`/api/posts/${p.id}`, { method: "DELETE" });
+              await renderPosts();
+            } catch (err) {
+              alert(err.message);
+            }
+          });
+          actions.append(editBtn, delBtn);
+        }
+
+        card.append(head, meta, el("p", p.content), actions);
+        card.id = `post-${p.id}`;
+        box.append(card);
+      });
+
+      // 공유 링크(board.html?post=번호)로 들어오면 해당 글로 이동해서 강조해요.
+      const target = new URLSearchParams(location.search).get("post");
+      const found = target && document.getElementById(`post-${Number(target)}`);
+      if (found) {
+        found.style.outline = "2px solid var(--green)";
+        found.scrollIntoView({ block: "center" });
+      }
+    }
+
+    // 로그인 상태를 확인한 뒤에 그려야 "내 글" 버튼이 맞게 보여요.
+    meReady.then(() => {
+      if (!me) {
+        const notice = el("div", "글을 쓰려면 오른쪽 위에서 GitHub로 로그인해 주세요. (구경은 로그인 없이 가능해요)", "notice");
+        $("posts").before(notice);
+      }
+      renderPosts();
+    });
+  </script>
+</body>
+</html>

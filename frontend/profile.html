@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>프로필 조회 - 잔디 스터디</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a class="logo" href="index.html">🌱 잔디 스터디</a>
+      <nav>
+        <a href="profile.html" class="active">프로필 조회</a>
+        <a href="board.html">팀원 모집 게시판</a>
+        <a href="attendance.html">Daily Commit 출석 인증</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h2>GitHub 프로필 조회</h2>
+    <p class="desc">GitHub 아이디를 입력하면 프로필, 잔디, 주 사용 언어, 최근 커밋을 보여줘요.</p>
+    <div class="card">
+      <form id="search-form" class="row">
+        <input id="username" placeholder="예: torvalds" autocomplete="off" required />
+        <button type="submit">조회</button>
+      </form>
+      <div id="search-msg" class="msg"></div>
+    </div>
+
+    <div id="result" class="hidden">
+      <div class="card" style="margin-top:16px">
+        <div class="profile">
+          <img id="p-avatar" alt="프로필 사진" />
+          <div>
+            <h3 id="p-name"></h3>
+            <a id="p-link" target="_blank" rel="noopener noreferrer"></a>
+            <p id="p-bio" class="muted"></p>
+            <div class="stats">
+              <span>레포 <b id="p-repos"></b></span>
+              <span>팔로워 <b id="p-followers"></b></span>
+              <span>팔로잉 <b id="p-following"></b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card grass" style="margin-top:16px">
+        <h4>잔디 (최근 1년 기여도)</h4>
+        <img id="p-grass" alt="GitHub 잔디 그래프" />
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h4>주 사용 언어</h4>
+          <div id="p-langs"></div>
+        </div>
+        <div class="card">
+          <h4>최근 커밋</h4>
+          <ul id="p-commits" class="plain"></ul>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>대학생을 위한 GitHub 잔디 기반 팀원 모집 & 스터디 인증 플랫폼</footer>
+
+  <script src="common.js"></script>
+  <script>
+    $("search-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await search($("username").value.trim());
+    });
+
+    async function search(name) {
+      const msg = $("search-msg");
+      msg.className = "msg";
+      if (!validGithubId(name)) {
+        msg.textContent = "올바른 GitHub 아이디를 입력해 주세요.";
+        msg.className = "msg error";
+        return;
+      }
+      msg.textContent = "불러오는 중...";
+      $("result").classList.add("hidden");
+
+      try {
+        const id = encodeURIComponent(name);
+        const [profile, langs, commits] = await Promise.all([
+          api(`/api/github/${id}`),
+          api(`/api/github/${id}/languages`),
+          api(`/api/github/${id}/commits?limit=5`),
+        ]);
+        renderProfile(profile, langs, commits);
+        msg.textContent = "";
+      } catch (err) {
+        msg.textContent = err.message;
+        msg.className = "msg error";
+      }
+    }
+
+    function renderProfile(p, langs, commits) {
+      $("p-avatar").src = p.avatar_url;
+      $("p-name").textContent = p.name || p.username;
+      $("p-link").textContent = "@" + p.username;
+      $("p-link").href = p.profile_url;
+      $("p-bio").textContent = p.bio || "소개글이 없어요.";
+      $("p-repos").textContent = p.public_repos;
+      $("p-followers").textContent = p.followers;
+      $("p-following").textContent = p.following;
+      // 잔디 이미지는 외부 서비스(ghchart)를 사용해요. 이후 GraphQL로 직접 그릴 수 있어요.
+      $("p-grass").src = `https://ghchart.rshah.org/2da44e/${encodeURIComponent(p.username)}`;
+
+      const langBox = $("p-langs");
+      langBox.replaceChildren();
+      if (langs.length === 0) langBox.append(el("span", "분석할 레포가 없어요.", "muted"));
+      langs.forEach((l) => {
+        const wrap = el("div", undefined, "lang");
+        wrap.append(el("span", `${l.language} ${l.percent}%`));
+        const bar = el("div", undefined, "bar");
+        const fill = document.createElement("div");
+        fill.style.width = l.percent + "%";
+        bar.append(fill);
+        wrap.append(bar);
+        langBox.append(wrap);
+      });
+
+      const list = $("p-commits");
+      list.replaceChildren();
+      if (commits.length === 0) list.append(el("li", "최근 공개 커밋이 없어요.", "muted"));
+      commits.forEach((c) => {
+        const li = document.createElement("li");
+        const a = el("a", c.message, "link");
+        a.href = c.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        li.append(a, el("div", `${c.repo} · ${c.sha} · ${formatDate(c.date)}`, "muted"));
+        list.append(li);
+      });
+
+      $("result").classList.remove("hidden");
+    }
+
+    // 게시판 등에서 profile.html?user=아이디 로 열면 바로 조회해요.
+    const initialUser = new URLSearchParams(location.search).get("user");
+    if (initialUser) {
+      $("username").value = initialUser;
+      search(initialUser);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+import os
+import sqlite3
+from pathlib import Path
+
+# 테스트 때는 APP_DB 환경변수로 다른 파일을 쓸 수 있어요.
+DB_PATH = Path(os.getenv("APP_DB", Path(__file__).parent / "app.db"))
+
+
+def init_db() -> None:
+    """서버가 시작될 때 테이블이 없으면 만들어요."""
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS posts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                role TEXT NOT NULL,
+                github TEXT NOT NULL,
+                content TEXT NOT NULL,
+                kakao_url TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS members (
+                github TEXT PRIMARY KEY COLLATE NOCASE,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                github TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            );
+            """
+        )
+
+
+def get_conn():
+    """요청마다 DB 연결을 열고, 끝나면 닫아주는 FastAPI 의존성."""
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Commit 출석 인증 - 잔디 스터디</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a class="logo" href="index.html">🌱 잔디 스터디</a>
+      <nav>
+        <a href="profile.html">프로필 조회</a>
+        <a href="board.html">팀원 모집 게시판</a>
+        <a href="attendance.html" class="active">Daily Commit 출석 인증</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h2>Daily Commit 출석 인증</h2>
+    <p class="desc">스터디 팀원의 GitHub 아이디를 등록하면, 오늘(한국 시간) 커밋(Push)했는지 자동으로 확인해요. (팀원 추가/삭제는 로그인이 필요해요)</p>
+    <div class="card">
+      <form id="member-form" class="row">
+        <input id="member-id" placeholder="팀원 GitHub 아이디" autocomplete="off" required />
+        <button type="submit">팀원 추가</button>
+        <button type="button" id="btn-check" class="ghost">오늘 출석 확인</button>
+      </form>
+      <div id="att-msg" class="msg"></div>
+      <table style="margin-top:12px">
+        <thead><tr><th>팀원</th><th>오늘 출석</th><th>최근 Push</th><th></th></tr></thead>
+        <tbody id="members"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer>대학생을 위한 GitHub 잔디 기반 팀원 모집 & 스터디 인증 플랫폼</footer>
+
+  <script src="common.js"></script>
+  <script>
+    // 서버가 돌려준 오늘 출석 결과를 아이디별로 들고 있어요.
+    let results = {};
+
+    function setMsg(text, isError) {
+      $("att-msg").textContent = text;
+      $("att-msg").className = isError ? "msg error" : "msg";
+    }
+
+    $("member-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = $("member-id").value.trim();
+      if (!validGithubId(id)) return alert("올바른 GitHub 아이디를 입력해 주세요.");
+      try {
+        await api("/api/members", { method: "POST", body: { github: id } });
+        $("member-id").value = "";
+        setMsg("");
+        await renderMembers();
+      } catch (err) {
+        setMsg(err.message, true);
+      }
+    });
+
+    $("btn-check").addEventListener("click", async () => {
+      setMsg("확인 중...");
+      try {
+        const data = await api("/api/attendance/today");
+        if (data.members.length === 0) return setMsg("먼저 팀원을 추가해 주세요.");
+        results = Object.fromEntries(data.members.map((m) => [m.github, m]));
+        setMsg(`${data.date} 기준 확인 완료!`);
+        await renderMembers();
+      } catch (err) {
+        setMsg(err.message, true);
+      }
+    });
+
+    async function renderMembers() {
+      const body = $("members");
+      let members;
+      try {
+        members = await api("/api/members");
+      } catch (err) {
+        setMsg(err.message, true);
+        return;
+      }
+      body.replaceChildren();
+
+      members.forEach(({ github }) => {
+        const tr = document.createElement("tr");
+        const r = results[github];
+        const status = el("td");
+        const last = el("td", "-", "muted");
+
+        if (!r) {
+          status.textContent = "미확인";
+        } else if (r.error) {
+          status.append(el("span", r.error, "no"));
+        } else {
+          const text = r.present ? `✅ 출석 (${r.push_count}회)` : "❌ 결석";
+          status.append(el("span", text, r.present ? "ok" : "no"));
+          if (r.last_push_at) last.textContent = `${r.last_repo} · ${formatDate(r.last_push_at)}`;
+        }
+
+        const del = el("button", "삭제", "small ghost");
+        del.addEventListener("click", async () => {
+          try {
+            await api(`/api/members/${encodeURIComponent(github)}`, { method: "DELETE" });
+            delete results[github];
+            await renderMembers();
+          } catch (err) {
+            setMsg(err.message, true);
+          }
+        });
+        const delTd = el("td");
+        delTd.append(del);
+
+        tr.append(el("td", "@" + github), status, last, delTd);
+        body.append(tr);
+      });
+    }
+
+    renderMembers();
+  </script>
+</body>
+</html>
