@@ -98,6 +98,10 @@ class DiscordTests(unittest.TestCase):
         self.assertEqual(self.overwrites[0]["id"], "222")
         self.assertEqual(int(self.overwrites[0]["deny"]) & discord_routes.VIEW, discord_routes.VIEW)
         self.assertEqual(self.overwrites[1]["id"], "444")
+        self.assertEqual(
+            int(self.overwrites[1]["allow"]),
+            discord_routes.VIEW | discord_routes.SEND | discord_routes.HISTORY | discord_routes.MANAGE_CHANNELS,
+        )
         response = self.client.get(f"/api/discord/posts/{post_id}/join", follow_redirects=False)
         self.assertEqual(response.status_code, 307)
         query = parse_qs(urlparse(response.headers["location"]).query)

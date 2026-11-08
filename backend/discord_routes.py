@@ -20,7 +20,6 @@ VIEW = 1 << 10
 SEND = 1 << 11
 HISTORY = 1 << 16
 MANAGE_CHANNELS = 1 << 4
-MANAGE_ROLES = 1 << 28
 
 
 def now() -> datetime:
@@ -115,7 +114,7 @@ async def create_channel(
                     "permission_overwrites": [
                         {"id": guild, "type": 0, "deny": str(VIEW), "allow": "0"},
                         {"id": me.json()["id"], "type": 1,
-                         "allow": str(VIEW | SEND | HISTORY | MANAGE_CHANNELS | MANAGE_ROLES), "deny": "0"},
+                         "allow": str(VIEW | SEND | HISTORY | MANAGE_CHANNELS), "deny": "0"},
                     ],
                 }
                 status = "uncertain"
