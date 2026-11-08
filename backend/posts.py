@@ -1,4 +1,5 @@
 import sqlite3
+import secrets
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -21,6 +22,7 @@ class PostIn(BaseModel):
     kakao_url: str | None = Field(
         default=None, max_length=300, pattern=r"^https://open\.kakao\.com/\S+$"
     )
+    discord_requested: bool = False
 
     @field_validator("kakao_url", mode="before")
     @classmethod
@@ -46,12 +48,13 @@ def list_posts(
     limit: int = Query(50, ge=1, le=100),
     conn: sqlite3.Connection = Depends(get_conn),
 ):
-    sql = "SELECT * FROM posts"
+    sql = ("SELECT posts.*, discord_channels.status AS discord_status "
+           "FROM posts LEFT JOIN discord_channels ON posts.id = discord_channels.post_id")
     params: list = []
     if role:
-        sql += " WHERE role = ?"
+        sql += " WHERE posts.role = ?"
         params.append(role)
-    sql += " ORDER BY id DESC LIMIT ?"
+    sql += " ORDER BY posts.id DESC LIMIT ?"
     params.append(limit)
     return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
@@ -74,6 +77,11 @@ def create_post(
             datetime.now(timezone.utc).isoformat(),
         ),
     )
+    if post.discord_requested:
+        conn.execute(
+            "INSERT INTO discord_channels (post_id, marker, status, updated_at) VALUES (?, ?, 'pending', ?)",
+            (cur.lastrowid, secrets.token_hex(16), datetime.now(timezone.utc).isoformat()),
+        )
     return dict(get_post_or_404(conn, cur.lastrowid))
 
 
@@ -104,4 +112,10 @@ def delete_post(
     conn: sqlite3.Connection = Depends(get_conn),
 ):
     check_owner(get_post_or_404(conn, post_id), user)
+    if conn.execute(
+        "SELECT 1 FROM discord_channels WHERE post_id=? AND status='creating'",
+        (post_id,),
+    ).fetchone():
+        raise HTTPException(status_code=409, detail="Discord 채널 생성 중에는 글을 삭제할 수 없습니다.")
     conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+    conn.execute("DELETE FROM discord_channels WHERE post_id = ?", (post_id,))

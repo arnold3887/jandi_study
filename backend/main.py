@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 import attendance
 import auth
+import discord_routes
 import github
 import posts
 from database import init_db
@@ -27,6 +28,7 @@ app = FastAPI(title="Study Team Finder API", lifespan=lifespan)
 # (쿠키 로그인을 쓰면서 모든 출처를 허용하면 위험해요.)
 
 app.include_router(auth.router)
+app.include_router(discord_routes.router)
 app.include_router(github.router)
 app.include_router(posts.router)
 app.include_router(attendance.router)

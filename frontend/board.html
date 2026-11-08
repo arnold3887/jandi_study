@@ -63,6 +63,10 @@
           <label for="f-kakao">카카오톡 오픈채팅방 URL</label>
           <input id="f-kakao" type="url" placeholder="https://open.kakao.com/o/..." style="width:100%" />
         </div>
+        <div id="discord-option">
+          <label><input id="f-discord" type="checkbox" /> Discord 비공개 채널 만들기</label>
+          <p class="muted">참여하려면 GitHub 로그인과 Discord 인증이 필요해요. 서버 소유자와 관리자는 채널을 볼 수 있어요. 글을 삭제해도 채널은 남아요.</p>
+        </div>
         <div class="row">
           <button type="submit">저장</button>
           <button type="button" id="btn-cancel" class="ghost">취소</button>
@@ -85,6 +89,7 @@
       if (!me) return alert("GitHub 로그인이 필요해요.");
       $("post-form").reset();
       $("f-id").value = post ? post.id : "";
+      $("discord-option").classList.toggle("hidden", Boolean(post));
       if (post) {
         $("f-title").value = post.title;
         $("f-role").value = post.role;
@@ -116,13 +121,21 @@
         role: $("f-role").value,
         content: $("f-content").value.trim(),
         kakao_url: kakao || null,
+        discord_requested: !id && $("f-discord").checked,
       };
 
       try {
         if (id) {
           await api(`/api/posts/${id}`, { method: "PUT", body: data });
         } else {
-          await api("/api/posts", { method: "POST", body: data });
+          const created = await api("/api/posts", { method: "POST", body: data });
+          if (data.discord_requested) {
+            try {
+              await api(`/api/discord/posts/${created.id}/create`, { method: "POST" });
+            } catch (err) {
+              alert(`모집글은 저장됐지만 Discord 채널 생성에 실패했어요: ${err.message}\n게시글에서 다시 시도할 수 있어요.`);
+            }
+          }
         }
         closeForm();
         await renderPosts();
@@ -172,6 +185,35 @@
         const shareBtn = el("button", "카카오톡 공유", "small ghost");
         shareBtn.addEventListener("click", () => sharePost(p));
         actions.append(shareBtn);
+
+        if (p.discord_status === "ready") {
+          const join = el("a", "Discord 채널 참여", "login-btn");
+          join.href = `/api/discord/posts/${p.id}/join`;
+          if (!me) {
+            join.addEventListener("click", (event) => {
+              event.preventDefault();
+              alert("먼저 GitHub로 로그인해 주세요.");
+            });
+          }
+          actions.append(join);
+        } else if (p.discord_status) {
+          const note = p.discord_status === "creating" ? "Discord 채널 생성 중" : "Discord 채널 준비 필요";
+          actions.append(el("span", note, "muted"));
+          if (me && me.toLowerCase() === p.github.toLowerCase()) {
+            const retry = el("button", "Discord 채널 생성/재시도", "small ghost");
+            retry.addEventListener("click", async () => {
+              retry.disabled = true;
+              try {
+                await api(`/api/discord/posts/${p.id}/create`, { method: "POST" });
+              } catch (err) {
+                alert(err.message);
+              } finally {
+                await renderPosts();
+              }
+            });
+            actions.append(retry);
+          }
+        }
 
         // 내가 쓴 글에만 수정/삭제 버튼을 보여줘요. (실제 권한 확인은 서버가 해요)
         if (me && me.toLowerCase() === p.github.toLowerCase()) {
