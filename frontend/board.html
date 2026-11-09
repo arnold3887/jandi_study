@@ -189,6 +189,8 @@
         if (p.discord_status === "ready") {
           const join = el("a", "Discord 채널 참여", "login-btn");
           join.href = `/api/discord/posts/${p.id}/join`;
+          join.target = "_blank";
+          join.rel = "noopener noreferrer";
           if (!me) {
             join.addEventListener("click", (event) => {
               event.preventDefault();
