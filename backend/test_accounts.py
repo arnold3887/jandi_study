@@ -92,6 +92,16 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(response.status_code, 307)
         self.assertEqual(self.client.get("/api/auth/me").json()["login"], "octocat")
 
+    def test_frontend_cache_revalidation(self):
+        for path in ("/", "/index.html", "/account.html", "/board.html", "/profile.html", "/attendance.html"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["cache-control"], "no-cache")
+            self.assertIn('common.js?v=accounts1', response.text)
+        for path in ("/common.js?v=accounts1", "/style.css"):
+            self.assertEqual(self.client.get(path).headers["cache-control"], "no-cache")
+        self.assertNotIn("cache-control", self.client.get("/health").headers)
+
     def test_rate_limit(self):
         for _ in range(10):
             self.assertEqual(self.client.post("/api/auth/password-login", json={"username": "alice", "password": "a secure password"}).status_code, 401)

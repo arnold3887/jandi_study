@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 
 import attendance
@@ -24,6 +24,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Study Team Finder API", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def revalidate_frontend(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.endswith((".html", ".js", ".css")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
 
 # 화면(frontend)과 API를 같은 주소에서 서빙하므로 CORS 설정이 필요 없어요.
 # (쿠키 로그인을 쓰면서 모든 출처를 허용하면 위험해요.)
