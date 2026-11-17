@@ -39,7 +39,7 @@ async function api(path, { method = "GET", body, headers = {} } = {}) {
 }
 
 // ---------- 로그인 상태 ----------
-// me: 로그인한 GitHub 아이디 (로그인 안 했으면 null). 페이지는 meReady를 기다린 뒤 화면을 그려요.
+// me는 로그인 사용자 식별자이며 GitHub 사용자와 로컬 사용자를 구분해요.
 let me = null;
 
 async function loadMe() {
@@ -63,19 +63,25 @@ function renderAuth() {
   box.replaceChildren();
 
   if (me) {
-    const profile = el("a", "@" + me, "link");
-    profile.href = `profile.html?user=${encodeURIComponent(me)}`;
+    const profile = el("a", "내 프로필", "link");
+    profile.href = `profile.html?account=${encodeURIComponent(me)}`;
     const out = el("button", "로그아웃", "small ghost");
     out.addEventListener("click", async () => {
-      await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-      location.reload();
+      try {
+        await api("/api/auth/logout", { method: "POST" });
+        location.reload();
+      } catch (err) {
+        alert(err.message);
+      }
     });
     box.append(profile, out);
   } else {
     const page = location.pathname.split("/").pop() || "index.html";
     const login = el("a", "GitHub로 로그인", "login-btn");
     login.href = `/api/auth/login?next=${encodeURIComponent(page)}`;
-    box.append(login);
+    const localLogin = el("a", "로그인 / 회원가입", "link");
+    localLogin.href = `account.html?next=${encodeURIComponent(page)}`;
+    box.append(localLogin, login);
   }
 }
 

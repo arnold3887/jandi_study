@@ -20,7 +20,7 @@
 
   <main>
     <h2>팀원 모집 게시판</h2>
-    <p class="desc">역할별로 팀원을 모집해요. (GitHub로 로그인하면 글을 쓸 수 있고, 내가 쓴 글만 수정/삭제할 수 있어요)</p>
+    <p class="desc">역할별로 팀원을 모집해요. (로그인하면 글을 쓸 수 있고, 내가 쓴 글만 수정/삭제할 수 있어요)</p>
 
     <div class="toolbar">
       <select id="filter-role">
@@ -65,7 +65,7 @@
         </div>
         <div id="discord-option">
           <label><input id="f-discord" type="checkbox" /> Discord 비공개 채널 만들기</label>
-          <p class="muted">참여하려면 GitHub 로그인과 Discord 인증이 필요해요. 서버 소유자와 관리자는 채널을 볼 수 있어요. 글을 삭제해도 채널은 남아요.</p>
+          <p class="muted">참여하려면 사이트 로그인과 Discord 인증이 필요해요. 서버 소유자와 관리자는 채널을 볼 수 있어요. 글을 삭제해도 채널은 남아요.</p>
         </div>
         <div class="row">
           <button type="submit">저장</button>
@@ -85,8 +85,9 @@
   <script src="common.js"></script>
   <script src="kakao.js"></script>
   <script>
-    function openForm(post) {
-      if (!me) return alert("GitHub 로그인이 필요해요.");
+    async function openForm(post) {
+      await meReady;
+      if (!me) return alert("로그인이 필요해요.");
       $("post-form").reset();
       $("f-id").value = post ? post.id : "";
       $("discord-option").classList.toggle("hidden", Boolean(post));
@@ -165,11 +166,11 @@
         const card = el("div", undefined, "card post");
         const head = el("h4", p.title);
         const meta = el("div");
-        meta.append(el("span", p.role, "tag"), el("span", `@${p.github} · ${formatDate(p.created_at)}`, "muted"));
+        meta.append(el("span", p.role, "tag"), el("span", `${p.author_name} · ${formatDate(p.created_at)}`, "muted"));
         const actions = el("div", undefined, "post-actions");
 
         const profileLink = el("a", "프로필 보기", "kakao-btn");
-        profileLink.href = `profile.html?user=${encodeURIComponent(p.github)}`;
+        profileLink.href = `profile.html?account=${encodeURIComponent(p.github)}`;
         profileLink.style.background = "#fff";
         profileLink.style.border = "1px solid var(--border)";
         actions.append(profileLink);
@@ -194,7 +195,7 @@
           if (!me) {
             join.addEventListener("click", (event) => {
               event.preventDefault();
-              alert("먼저 GitHub로 로그인해 주세요.");
+              alert("먼저 로그인해 주세요.");
             });
           }
           actions.append(join);
@@ -251,7 +252,7 @@
     // 로그인 상태를 확인한 뒤에 그려야 "내 글" 버튼이 맞게 보여요.
     meReady.then(() => {
       if (!me) {
-        const notice = el("div", "글을 쓰려면 오른쪽 위에서 GitHub로 로그인해 주세요. (구경은 로그인 없이 가능해요)", "notice");
+        const notice = el("div", "글을 쓰려면 오른쪽 위에서 로그인해 주세요. (구경은 로그인 없이 가능해요)", "notice");
         $("posts").before(notice);
       }
       renderPosts();

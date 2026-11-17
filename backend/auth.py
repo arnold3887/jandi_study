@@ -6,8 +6,9 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, Cookie, Depends, HTTPException
-from fastapi.responses import RedirectResponse, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, Field
 
 from database import get_conn
 
@@ -87,7 +88,7 @@ def current_user(
     session: str | None = Cookie(default=None),
     conn: sqlite3.Connection = Depends(get_conn),
 ) -> str | None:
-    """로그인한 GitHub 아이디를 돌려줘요. 로그인 안 했으면 None."""
+    """로그인한 사용자 식별자를 돌려줘요. 로그인 안 했으면 None."""
     if not session:
         return None
     row = conn.execute(
@@ -100,8 +101,73 @@ def current_user(
 
 def require_user(user: str | None = Depends(current_user)) -> str:
     if user is None:
-        raise HTTPException(status_code=401, detail="GitHub 로그인이 필요합니다.")
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
     return user
+
+
+class Credentials(BaseModel):
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
+    password: str = Field(min_length=10, max_length=128)
+
+
+def password_digest(password: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1)
+
+
+def check_same_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/") != settings()[2]:
+        raise HTTPException(status_code=403, detail="허용되지 않은 요청 출처입니다.")
+
+
+def limit_attempts(conn: sqlite3.Connection, request: Request) -> None:
+    address = request.client.host if request.client else "unknown"
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    conn.execute("BEGIN IMMEDIATE")
+    conn.execute("DELETE FROM login_attempts WHERE attempted_at < ?", (cutoff,))
+    count = conn.execute("SELECT COUNT(*) FROM login_attempts WHERE address = ?", (address,)).fetchone()[0]
+    if count >= 10:
+        conn.commit()
+        raise HTTPException(status_code=429, detail="요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.")
+    conn.execute("INSERT INTO login_attempts VALUES (?, ?)", (address, datetime.now(timezone.utc).isoformat()))
+    conn.commit()
+
+
+def set_session(response: Response, conn: sqlite3.Connection, identity: str) -> None:
+    token = create_session(conn, identity)
+    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_DAYS * 86400, **cookie_options())
+
+
+@router.post("/register", status_code=201)
+def register(credentials: Credentials, request: Request, response: Response, conn: sqlite3.Connection = Depends(get_conn)):
+    check_same_origin(request)
+    limit_attempts(conn, request)
+    username = credentials.username.lower()
+    salt = secrets.token_bytes(16)
+    password_hash = salt.hex() + ":" + password_digest(credentials.password, salt).hex()
+    try:
+        conn.execute("INSERT INTO local_accounts VALUES (?, ?)", (username, password_hash))
+    except sqlite3.IntegrityError:
+        raise HTTPException(status_code=409, detail="이미 사용 중인 아이디입니다.")
+    identity = "local:" + username
+    conn.execute("INSERT INTO user_profiles (identity, nickname) VALUES (?, ?)", (identity, username))
+    set_session(response, conn, identity)
+    return {"login": identity}
+
+
+@router.post("/password-login")
+def password_login(credentials: Credentials, request: Request, response: Response, conn: sqlite3.Connection = Depends(get_conn)):
+    check_same_origin(request)
+    limit_attempts(conn, request)
+    row = conn.execute("SELECT username, password_hash FROM local_accounts WHERE username = ?", (credentials.username,)).fetchone()
+    stored = row["password_hash"] if row else "00" * 16 + ":" + "00" * 64
+    salt_hex, digest_hex = stored.split(":", 1)
+    matches = secrets.compare_digest(password_digest(credentials.password, bytes.fromhex(salt_hex)), bytes.fromhex(digest_hex))
+    if row is None or not matches:
+        raise HTTPException(status_code=401, detail="아이디 또는 비밀번호가 올바르지 않습니다.")
+    identity = "local:" + row["username"]
+    set_session(response, conn, identity)
+    return {"login": identity}
 
 
 @router.get("/login")
@@ -148,7 +214,8 @@ def me(user: str | None = Depends(current_user)):
 
 
 @router.post("/logout", status_code=204)
-def logout(session: str | None = Cookie(default=None), conn: sqlite3.Connection = Depends(get_conn)):
+def logout(request: Request, session: str | None = Cookie(default=None), conn: sqlite3.Connection = Depends(get_conn)):
+    check_same_origin(request)
     if session:
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (hash_token(session),))
     res = Response(status_code=204)

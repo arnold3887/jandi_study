@@ -39,7 +39,9 @@ async function sharePost(post) {
       content: {
         title: `[${post.role}] ${post.title}`,
         description: post.content.slice(0, 100),
-        imageUrl: `https://github.com/${encodeURIComponent(post.github)}.png?size=200`,
+        imageUrl: post.author_github
+          ? `https://github.com/${encodeURIComponent(post.author_github)}.png?size=200`
+          : "https://github.com/github.png?size=200",
         link,
       },
       buttons,

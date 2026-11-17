@@ -19,6 +19,29 @@
   </header>
 
   <main>
+    <div id="account-profile" class="card hidden" style="margin-bottom:16px">
+      <h2 id="account-name"></h2>
+      <p id="account-bio"></p>
+      <p id="account-school"></p>
+      <p id="account-interests"></p>
+      <p id="account-role"></p>
+      <p id="account-github"></p>
+      <button id="edit-profile" class="ghost hidden" type="button">프로필 수정</button>
+    </div>
+    <div id="profile-editor" class="card hidden" style="margin-bottom:16px">
+      <h2>내 프로필 설정</h2>
+      <p class="desc">작성한 내용은 다른 사용자에게 공개돼요.</p>
+      <form id="profile-form" class="form-grid">
+        <div><label for="profile-nickname">닉네임</label><input id="profile-nickname" maxlength="40" required /></div>
+        <div><label for="profile-bio">자기소개</label><textarea id="profile-bio" maxlength="500"></textarea></div>
+        <div><label for="profile-school">학교</label><input id="profile-school" maxlength="100" /></div>
+        <div><label for="profile-interests">관심 분야</label><input id="profile-interests" maxlength="200" /></div>
+        <div><label for="profile-role">모집 역할</label><input id="profile-role" maxlength="100" /></div>
+        <div><label for="profile-github">GitHub 아이디 (선택, 소유 인증 없음)</label><input id="profile-github" maxlength="39" pattern="[A-Za-z0-9][A-Za-z0-9-]{0,38}" /></div>
+        <div><button type="submit">저장</button></div>
+      </form>
+      <div id="profile-msg" class="msg" role="status"></div>
+    </div>
     <h2>GitHub 프로필 조회</h2>
     <p class="desc">GitHub 아이디를 입력하면 프로필, 잔디, 주 사용 언어, 최근 커밋을 보여줘요.</p>
     <div class="card">
@@ -68,6 +91,64 @@
 
   <script src="common.js"></script>
   <script>
+    const profileFields = ["nickname", "bio", "school", "interests", "role", "github_username"];
+    const profileInputs = ["profile-nickname", "profile-bio", "profile-school", "profile-interests", "profile-role", "profile-github"];
+    let displayedProfile = null;
+
+    async function showAccount(identity) {
+      try {
+        const profile = await api(`/api/profiles/users/${encodeURIComponent(identity)}`);
+        displayedProfile = profile;
+        $("account-name").textContent = profile.nickname;
+        $("account-bio").textContent = profile.bio || "소개글이 없어요.";
+        $("account-school").textContent = profile.school ? `학교: ${profile.school}` : "";
+        $("account-interests").textContent = profile.interests ? `관심 분야: ${profile.interests}` : "";
+        $("account-role").textContent = profile.role ? `모집 역할: ${profile.role}` : "";
+        const github = $("account-github");
+        github.replaceChildren();
+        if (profile.github_username) {
+          github.append(el("span", "GitHub 아이디 (직접 입력, 소유 미인증): "));
+          const link = el("a", "@" + profile.github_username, "link");
+          link.href = `profile.html?user=${encodeURIComponent(profile.github_username)}`;
+          github.append(link);
+        }
+        $("account-profile").classList.remove("hidden");
+        $("edit-profile").classList.toggle("hidden", !me || me.toLowerCase() !== profile.identity.toLowerCase());
+      } catch (err) {
+        $("search-msg").textContent = err.message;
+        $("search-msg").className = "msg error";
+      }
+    }
+
+    $("edit-profile").addEventListener("click", () => {
+      profileFields.forEach((field, i) => { $(profileInputs[i]).value = displayedProfile[field]; });
+      $("profile-editor").classList.remove("hidden");
+      $("profile-nickname").focus();
+    });
+    $("profile-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const body = {};
+      profileFields.forEach((field, i) => { body[field] = $(profileInputs[i]).value.trim(); });
+      try {
+        await api("/api/profiles/me", { method: "PUT", body });
+        $("profile-editor").classList.add("hidden");
+        await showAccount(me);
+      } catch (err) {
+        $("profile-msg").className = "msg error";
+        $("profile-msg").textContent = err.message;
+      }
+    });
+    meReady.then(async () => {
+      const params = new URLSearchParams(location.search);
+      const account = params.get("account") || (params.has("edit") ? me : null);
+      if (account) {
+        await showAccount(account);
+        if (params.has("edit") && displayedProfile && me && me.toLowerCase() === displayedProfile.identity.toLowerCase()) {
+          $("edit-profile").click();
+        }
+      }
+    });
+
     $("search-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       await search($("username").value.trim());

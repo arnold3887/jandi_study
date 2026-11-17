@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>로그인과 회원가입 - 잔디 스터디</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a class="logo" href="index.html">🌱 잔디 스터디</a>
+      <nav>
+        <a href="profile.html">프로필 조회</a>
+        <a href="board.html">팀원 모집 게시판</a>
+        <a href="attendance.html">Daily Commit 출석 인증</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <h2>로그인 / 회원가입</h2>
+    <p class="desc">GitHub 없이도 아이디와 비밀번호로 가입할 수 있어요.</p>
+    <div class="card">
+      <form id="account-form" class="form-grid">
+        <div><label for="account-id">아이디 (영문, 숫자, 밑줄 3~32자)</label><input id="account-id" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" required /></div>
+        <div><label for="account-password">비밀번호 (10~128자)</label><input id="account-password" type="password" minlength="10" maxlength="128" autocomplete="current-password" required /></div>
+        <div class="row"><button type="submit">로그인</button><button type="button" class="ghost" id="register">회원가입</button></div>
+      </form>
+      <p class="muted">테스트 서비스라 비밀번호 찾기 기능이 없어요. 비밀번호를 잊지 않도록 안전하게 보관해 주세요.</p>
+      <div id="account-msg" class="msg" role="status"></div>
+    </div>
+  </main>
+  <footer>대학생을 위한 GitHub 잔디 기반 팀원 모집 & 스터디 인증 플랫폼</footer>
+  <script src="common.js"></script>
+  <script>
+    async function submitAccount(register) {
+      const form = $("account-form");
+      if (!form.reportValidity()) return;
+      const message = $("account-msg");
+      message.textContent = "처리 중...";
+      try {
+        await api(register ? "/api/auth/register" : "/api/auth/password-login", {
+          method: "POST",
+          body: { username: $("account-id").value, password: $("account-password").value },
+        });
+        const next = new URLSearchParams(location.search).get("next");
+        const allowed = ["index.html", "profile.html", "board.html", "attendance.html"];
+        location.href = register ? "profile.html?edit=1" : (allowed.includes(next) ? next : "board.html");
+      } catch (err) {
+        message.className = "msg error";
+        message.textContent = err.message;
+      }
+    }
+    $("account-form").addEventListener("submit", (event) => { event.preventDefault(); submitAccount(false); });
+    $("register").addEventListener("click", () => submitAccount(true));
+  </script>
+</body>
+</html>

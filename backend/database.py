@@ -30,6 +30,23 @@ def init_db() -> None:
                 github TEXT NOT NULL,
                 expires_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS local_accounts (
+                username TEXT PRIMARY KEY COLLATE NOCASE,
+                password_hash TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS user_profiles (
+                identity TEXT PRIMARY KEY COLLATE NOCASE,
+                nickname TEXT NOT NULL,
+                bio TEXT NOT NULL DEFAULT '',
+                school TEXT NOT NULL DEFAULT '',
+                interests TEXT NOT NULL DEFAULT '',
+                role TEXT NOT NULL DEFAULT '',
+                github_username TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS login_attempts (
+                address TEXT NOT NULL,
+                attempted_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS discord_channels (
                 post_id INTEGER PRIMARY KEY,
                 marker TEXT NOT NULL UNIQUE,

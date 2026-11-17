@@ -48,8 +48,11 @@ def list_posts(
     limit: int = Query(50, ge=1, le=100),
     conn: sqlite3.Connection = Depends(get_conn),
 ):
-    sql = ("SELECT posts.*, discord_channels.status AS discord_status "
-           "FROM posts LEFT JOIN discord_channels ON posts.id = discord_channels.post_id")
+    sql = ("SELECT posts.*, discord_channels.status AS discord_status, "
+           "COALESCE(user_profiles.nickname, posts.github) AS author_name, "
+           "COALESCE(user_profiles.github_username, CASE WHEN posts.github NOT LIKE 'local:%' THEN posts.github ELSE '' END) AS author_github "
+           "FROM posts LEFT JOIN discord_channels ON posts.id = discord_channels.post_id "
+           "LEFT JOIN user_profiles ON posts.github = user_profiles.identity COLLATE NOCASE")
     params: list = []
     if role:
         sql += " WHERE posts.role = ?"
