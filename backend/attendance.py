@@ -75,4 +75,15 @@ async def attendance_today(conn: sqlite3.Connection = Depends(get_conn)):
     members = [r["github"] for r in conn.execute("SELECT github FROM members").fetchall()]
     today = datetime.now(KST).date()
     results = await asyncio.gather(*(check_one(m, today) for m in members))
+    for result in results:
+        manual = conn.execute(
+            """SELECT 1 FROM manual_attendance m
+               LEFT JOIN github_account_links l ON l.local_identity = m.identity
+               WHERE m.attendance_date=? AND (m.identity = ? COLLATE NOCASE OR l.github = ? COLLATE NOCASE)
+               LIMIT 1""",
+            (today.isoformat(), result["github"], result["github"]),
+        ).fetchone() is not None
+        result["manual_present"] = manual
+        result["github_present"] = result.get("present")
+        result["present"] = True if manual else result.get("present")
     return {"date": today.isoformat(), "members": results}

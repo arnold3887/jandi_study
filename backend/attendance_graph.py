@@ -20,23 +20,29 @@ async def graph(identity: str, conn: sqlite3.Connection = Depends(get_conn)):
     public_profile(conn, identity)
     end = current_date()
     start = end - timedelta(days=29)
+    link = conn.execute(
+        "SELECT local_identity, github FROM github_account_links WHERE local_identity=? OR github=?",
+        (identity, identity),
+    ).fetchone()
+    related = (link["local_identity"], link["github"]) if link else (identity, identity)
     manual = {
         row["attendance_date"] for row in conn.execute(
-            "SELECT attendance_date FROM manual_attendance WHERE identity=? AND attendance_date BETWEEN ? AND ?",
-            (identity, start.isoformat(), end.isoformat()),
+            "SELECT attendance_date FROM manual_attendance WHERE identity IN (?, ?) AND attendance_date BETWEEN ? AND ?",
+            (*related, start.isoformat(), end.isoformat()),
         )
     }
-    verified = conn.execute(
+    verified = link or conn.execute(
         "SELECT identity FROM verified_github_accounts WHERE identity=?", (identity,)
     ).fetchone()
+    github = link["github"] if link else (verified["identity"] if verified else None)
     pushes = set()
     github_status = "not_linked"
     unknown_before = None
-    if verified:
+    if github:
         github_status = "ok"
         try:
             for page in range(1, 4):
-                events = await github_get(f"/users/{verified['identity']}/events/public", {"per_page": 100, "page": page})
+                events = await github_get(f"/users/{github}/events/public", {"per_page": 100, "page": page})
                 for event in events:
                     if event["type"] == "PushEvent":
                         date = datetime.fromisoformat(event["created_at"].replace("Z", "+00:00")).astimezone(KST).date()

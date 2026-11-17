@@ -16,6 +16,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 SESSION_COOKIE = "session"
 STATE_COOKIE = "oauth_state"
+LINK_STATE_COOKIE = "github_link_state"
 NEXT_COOKIE = "oauth_next"
 SESSION_DAYS = 7
 # 로그인 후 돌아갈 수 있는 페이지는 우리 사이트 화면으로만 제한해요.
@@ -187,14 +188,58 @@ def login(next: str = "board.html"):
     return res
 
 
+@router.post("/github-link")
+def start_github_link(request: Request, response: Response, session: str | None = Cookie(default=None),
+                      user: str = Depends(require_user), conn: sqlite3.Connection = Depends(get_conn)):
+    check_same_origin(request)
+    if not user.startswith("local:") or not session:
+        raise HTTPException(status_code=400, detail="아이디로 로그인한 계정에서 연결해 주세요.")
+    if conn.execute("SELECT 1 FROM github_account_links WHERE local_identity=?", (user,)).fetchone():
+        raise HTTPException(status_code=409, detail="이미 GitHub 계정이 연결되어 있습니다.")
+    client_id, _, base = settings()
+    if not client_id:
+        raise HTTPException(status_code=503, detail="서버에 GitHub 로그인 설정이 없습니다.")
+    state = secrets.token_urlsafe(32)
+    expires = datetime.now(timezone.utc) + timedelta(minutes=10)
+    conn.execute("DELETE FROM github_link_states WHERE expires_at < ?", (datetime.now(timezone.utc).isoformat(),))
+    conn.execute("INSERT INTO github_link_states VALUES (?, ?, ?, ?)",
+                 (hash_token(state), hash_token(session), user, expires.isoformat()))
+    response.set_cookie(LINK_STATE_COOKIE, state, max_age=600, **cookie_options())
+    return {"url": "https://github.com/login/oauth/authorize?" + urlencode({
+        "client_id": client_id, "redirect_uri": f"{base}/api/auth/callback", "state": state,
+    })}
+
+
 @router.get("/callback")
 async def callback(
     code: str = "",
     state: str = "",
     oauth_state: str | None = Cookie(default=None),
     oauth_next: str | None = Cookie(default=None),
+    github_link_state: str | None = Cookie(default=None),
+    session: str | None = Cookie(default=None),
     conn: sqlite3.Connection = Depends(get_conn),
 ):
+    if state and github_link_state and secrets.compare_digest(state, github_link_state):
+        state_hash = hash_token(state)
+        link = conn.execute("SELECT * FROM github_link_states WHERE state_hash=?", (state_hash,)).fetchone()
+        if (not code or not link or not session or
+                not secrets.compare_digest(link["session_hash"], hash_token(session)) or
+                link["expires_at"] < datetime.now(timezone.utc).isoformat()):
+            raise HTTPException(status_code=400, detail="연결 요청이 만료되었거나 로그인 세션이 변경됐습니다.")
+        active = conn.execute("SELECT github, expires_at FROM sessions WHERE token_hash=?", (hash_token(session),)).fetchone()
+        if not active or active["expires_at"] < datetime.now(timezone.utc).isoformat() or active["github"] != link["local_identity"]:
+            raise HTTPException(status_code=400, detail="연결을 시작한 계정으로 다시 로그인해 주세요.")
+        conn.execute("DELETE FROM github_link_states WHERE state_hash=?", (state_hash,))
+        conn.commit()
+        github = await exchange_code(code)
+        try:
+            conn.execute("INSERT INTO github_account_links VALUES (?, ?)", (link["local_identity"], github))
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=409, detail="이미 연결된 계정입니다. 다른 GitHub 또는 사이트 계정을 확인해 주세요.")
+        res = RedirectResponse("/profile.html?linked=1", status_code=303)
+        res.delete_cookie(LINK_STATE_COOKIE)
+        return res
     # state가 내가 보낸 값과 같아야 해요. (다른 사람이 만든 로그인 링크를 눌러 속는 공격 방지)
     if not code or not oauth_state or not secrets.compare_digest(state, oauth_state):
         raise HTTPException(status_code=400, detail="잘못된 로그인 요청입니다. 다시 시도해 주세요.")

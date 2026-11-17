@@ -37,6 +37,16 @@ def init_db() -> None:
             CREATE TABLE IF NOT EXISTS verified_github_accounts (
                 identity TEXT PRIMARY KEY COLLATE NOCASE
             );
+            CREATE TABLE IF NOT EXISTS github_account_links (
+                local_identity TEXT PRIMARY KEY COLLATE NOCASE,
+                github TEXT NOT NULL UNIQUE COLLATE NOCASE
+            );
+            CREATE TABLE IF NOT EXISTS github_link_states (
+                state_hash TEXT PRIMARY KEY,
+                session_hash TEXT NOT NULL,
+                local_identity TEXT NOT NULL COLLATE NOCASE,
+                expires_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS user_profiles (
                 identity TEXT PRIMARY KEY COLLATE NOCASE,
                 nickname TEXT NOT NULL,

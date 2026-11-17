@@ -26,6 +26,9 @@
       <p id="account-interests"></p>
       <p id="account-role"></p>
       <p id="account-github"></p>
+      <p id="verified-github"></p>
+      <button id="github-link" class="ghost hidden" type="button">GitHub 계정 인증 연결</button>
+      <div id="github-link-msg" class="msg" role="status"></div>
       <h3>출석 잔디 · 최근 30일</h3>
       <div id="profile-attendance-graph"></div>
       <button id="edit-profile" class="ghost hidden" type="button">프로필 수정</button>
@@ -117,12 +120,25 @@
         }
         $("account-profile").classList.remove("hidden");
         renderAttendanceGraph($("profile-attendance-graph"), profile.identity);
-        $("edit-profile").classList.toggle("hidden", !me || me.toLowerCase() !== profile.identity.toLowerCase());
+        const own = me && me.toLowerCase() === profile.identity.toLowerCase();
+        $("edit-profile").classList.toggle("hidden", !own);
+        $("verified-github").textContent = profile.verified_github ? `인증 연결된 GitHub: @${profile.verified_github}` : "";
+        $("github-link").classList.toggle("hidden", !own || !me.startsWith("local:") || Boolean(profile.verified_github));
       } catch (err) {
         $("search-msg").textContent = err.message;
         $("search-msg").className = "msg error";
       }
     }
+
+    $("github-link").addEventListener("click", async () => {
+      try {
+        const result = await api("/api/auth/github-link", { method: "POST" });
+        location.href = result.url;
+      } catch (err) {
+        $("github-link-msg").className = "msg error";
+        $("github-link-msg").textContent = err.message;
+      }
+    });
 
     $("edit-profile").addEventListener("click", () => {
       profileFields.forEach((field, i) => { $(profileInputs[i]).value = displayedProfile[field]; });
@@ -144,9 +160,10 @@
     });
     meReady.then(async () => {
       const params = new URLSearchParams(location.search);
-      const account = params.get("account") || (params.has("edit") ? me : null);
+      const account = params.get("account") || ((params.has("edit") || params.has("linked")) ? me : null);
       if (account) {
         await showAccount(account);
+        if (params.has("linked")) $("github-link-msg").textContent = "GitHub 계정을 인증해 연결했어요.";
         if (params.has("edit") && displayedProfile && me && me.toLowerCase() === displayedProfile.identity.toLowerCase()) {
           $("edit-profile").click();
         }

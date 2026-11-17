@@ -41,10 +41,13 @@ class ProfileIn(BaseModel):
 def public_profile(conn: sqlite3.Connection, identity: str) -> dict:
     row = conn.execute("SELECT * FROM user_profiles WHERE identity = ?", (identity,)).fetchone()
     if row:
-        return dict(row)
+        profile = dict(row)
+        link = conn.execute("SELECT github FROM github_account_links WHERE local_identity=?", (identity,)).fetchone()
+        profile["verified_github"] = link["github"] if link else None
+        return profile
     if not identity.startswith("local:") and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", identity):
         return {"identity": identity, "nickname": identity, "bio": "", "school": "",
-                "interests": "", "role": "", "github_username": identity}
+                "interests": "", "role": "", "github_username": identity, "verified_github": None}
     raise HTTPException(status_code=404, detail="프로필을 찾을 수 없습니다.")
 
 
