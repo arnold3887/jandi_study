@@ -34,6 +34,9 @@ def init_db() -> None:
                 username TEXT PRIMARY KEY COLLATE NOCASE,
                 password_hash TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS verified_github_accounts (
+                identity TEXT PRIMARY KEY COLLATE NOCASE
+            );
             CREATE TABLE IF NOT EXISTS user_profiles (
                 identity TEXT PRIMARY KEY COLLATE NOCASE,
                 nickname TEXT NOT NULL,

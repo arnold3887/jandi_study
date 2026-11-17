@@ -96,6 +96,8 @@ def current_user(
     ).fetchone()
     if row is None or row["expires_at"] < datetime.now(timezone.utc).isoformat():
         return None
+    if not row["github"].startswith("local:"):
+        conn.execute("INSERT OR IGNORE INTO verified_github_accounts (identity) VALUES (?)", (row["github"],))
     return row["github"]
 
 
@@ -198,6 +200,7 @@ async def callback(
         raise HTTPException(status_code=400, detail="잘못된 로그인 요청입니다. 다시 시도해 주세요.")
 
     github = await exchange_code(code)
+    conn.execute("INSERT OR IGNORE INTO verified_github_accounts (identity) VALUES (?)", (github,))
     token = create_session(conn, github)
 
     next_page = oauth_next if oauth_next in ALLOWED_NEXT else "board.html"

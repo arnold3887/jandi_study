@@ -26,6 +26,8 @@
       <p id="account-interests"></p>
       <p id="account-role"></p>
       <p id="account-github"></p>
+      <h3>출석 잔디 · 최근 30일</h3>
+      <div id="profile-attendance-graph"></div>
       <button id="edit-profile" class="ghost hidden" type="button">프로필 수정</button>
     </div>
     <div id="profile-editor" class="card hidden" style="margin-bottom:16px">
@@ -90,6 +92,7 @@
   <footer>대학생을 위한 GitHub 잔디 기반 팀원 모집 & 스터디 인증 플랫폼</footer>
 
   <script src="common.js?v=accounts1"></script>
+  <script src="attendance-graph.js?v=1"></script>
   <script>
     const profileFields = ["nickname", "bio", "school", "interests", "role", "github_username"];
     const profileInputs = ["profile-nickname", "profile-bio", "profile-school", "profile-interests", "profile-role", "profile-github"];
@@ -113,6 +116,7 @@
           github.append(link);
         }
         $("account-profile").classList.remove("hidden");
+        renderAttendanceGraph($("profile-attendance-graph"), profile.identity);
         $("edit-profile").classList.toggle("hidden", !me || me.toLowerCase() !== profile.identity.toLowerCase());
       } catch (err) {
         $("search-msg").textContent = err.message;

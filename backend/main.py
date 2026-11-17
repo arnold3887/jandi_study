@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 
 import attendance
+import attendance_graph
 import auth
 import discord_routes
 import github
@@ -44,6 +45,7 @@ app.include_router(discord_routes.router)
 app.include_router(github.router)
 app.include_router(posts.router)
 app.include_router(attendance.router)
+app.include_router(attendance_graph.router)
 app.include_router(manual_attendance.router)
 
 
