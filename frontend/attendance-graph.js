@@ -32,7 +32,7 @@ async function renderAttendanceGraph(container, identity) {
     const explanation = el("p", "초록: 출석 확인 · 회색: 확인된 출석 없음 · 빗금: GitHub 확인 불가", "muted");
     container.replaceChildren(heading, grid, detail, explanation);
     if (data.github_status === "not_linked") {
-      container.append(el("p", "GitHub 로그인으로 인증된 계정만 공개 Push가 포함돼요. 직접 입력한 GitHub 아이디는 연결되지 않아요.", "muted"));
+      container.append(el("p", "GitHub 로그인 또는 내 프로필의 GitHub 인증 연결을 사용해야 공개 Push가 포함돼요. 직접 입력한 아이디는 연결되지 않아요.", "muted"));
     } else if (data.github_status === "partial") {
       container.append(el("p", "GitHub 활동이 300개를 넘어 일부 날짜는 확인할 수 없어요.", "msg error"));
     } else if (data.github_status === "error") {

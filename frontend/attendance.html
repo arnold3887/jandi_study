@@ -26,7 +26,7 @@
       <div id="attendance-graph"><p class="muted">로그인하면 내 출석 잔디를 볼 수 있어요.</p></div>
     </div>
     <h3>GitHub Push 자동 인증</h3>
-    <p class="desc">팀원 GitHub 아이디를 등록한 뒤 오늘 출석을 확인해요. 팀원 추가/삭제는 로그인이 필요해요.</p>
+    <p class="desc">팀원 GitHub 아이디를 등록한 뒤 확인해요. 직접 인증도 반영하려면 해당 사이트 계정에 GitHub를 연결해야 해요. 팀원 추가/삭제는 로그인이 필요해요.</p>
     <div class="card">
       <form id="member-form" class="row">
         <input id="member-id" placeholder="팀원 GitHub 아이디" autocomplete="off" required />
@@ -35,7 +35,7 @@
       </form>
       <div id="att-msg" class="msg"></div>
       <table style="margin-top:12px">
-        <thead><tr><th>팀원</th><th>오늘 출석</th><th>최근 Push</th><th></th></tr></thead>
+        <thead><tr><th>GitHub 팀원</th><th>오늘 출석</th><th>최근 Push</th><th></th></tr></thead>
         <tbody id="members"></tbody>
       </table>
     </div>
@@ -128,6 +128,7 @@
         msg.textContent = "오늘의 직접 출석 인증을 저장했어요.";
         await loadManual();
         await renderAttendanceGraph($("attendance-graph"), me);
+        if (Object.keys(results).length) $("btn-check").click();
       } catch (err) {
         msg.className = "msg error";
         msg.textContent = err.message;
@@ -197,10 +198,14 @@
 
         if (!r) {
           status.textContent = "미확인";
-        } else if (r.error) {
+        } else if (r.error && !r.manual_present) {
           status.append(el("span", r.error, "no"));
         } else {
-          const text = r.present ? `✅ 출석 (${r.push_count}회)` : "❌ 결석";
+          const methods = [];
+          if (r.manual_present) methods.push("직접 인증");
+          if (r.github_present) methods.push(`GitHub Push ${r.push_count}회`);
+          if (r.error) methods.push("GitHub 확인 실패");
+          const text = r.present ? `✅ 출석 (${methods.join(", ")})` : "확인된 출석 없음";
           status.append(el("span", text, r.present ? "ok" : "no"));
           if (r.last_push_at) last.textContent = `${r.last_repo} · ${formatDate(r.last_push_at)}`;
         }
