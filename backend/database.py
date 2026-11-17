@@ -47,6 +47,15 @@ def init_db() -> None:
                 address TEXT NOT NULL,
                 attempted_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS manual_attendance (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                identity TEXT NOT NULL COLLATE NOCASE,
+                attendance_date TEXT NOT NULL,
+                content TEXT NOT NULL,
+                photo BLOB NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(identity, attendance_date)
+            );
             CREATE TABLE IF NOT EXISTS discord_channels (
                 post_id INTEGER PRIMARY KEY,
                 marker TEXT NOT NULL UNIQUE,

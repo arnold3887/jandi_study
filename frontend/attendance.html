@@ -20,7 +20,9 @@
 
   <main>
     <h2>Daily Commit 출석 인증</h2>
-    <p class="desc">스터디 팀원의 GitHub 아이디를 등록하면, 오늘(한국 시간) 커밋(Push)했는지 자동으로 확인해요. (팀원 추가/삭제는 로그인이 필요해요)</p>
+    <p class="desc">GitHub Push 자동 인증 또는 공부 내용과 사진으로 직접 인증할 수 있어요. 날짜는 한국 시간 기준입니다.</p>
+    <h3>GitHub Push 자동 인증</h3>
+    <p class="desc">팀원 GitHub 아이디를 등록한 뒤 오늘 출석을 확인해요. 팀원 추가/삭제는 로그인이 필요해요.</p>
     <div class="card">
       <form id="member-form" class="row">
         <input id="member-id" placeholder="팀원 GitHub 아이디" autocomplete="off" required />
@@ -33,12 +35,107 @@
         <tbody id="members"></tbody>
       </table>
     </div>
+    <h3 style="margin-top:24px">직접 출석 인증</h3>
+    <p class="desc">공부한 내용과 사진을 제출하면 승인 없이 출석 처리돼요. 내용과 사진은 누구나 볼 수 있고, 같은 날 본인 인증을 수정할 수 있어요.</p>
+    <div class="card">
+      <p id="manual-login" class="muted">직접 인증하려면 로그인해 주세요.</p>
+      <form id="manual-form" class="form-grid hidden">
+        <div>
+          <label for="manual-content">오늘 공부한 내용</label>
+          <textarea id="manual-content" maxlength="1000" required placeholder="오늘 공부한 내용을 적어 주세요."></textarea>
+        </div>
+        <div>
+          <label for="manual-photo">인증 사진 (JPEG 또는 PNG, 2MB 이하)</label>
+          <input id="manual-photo" type="file" accept="image/jpeg,image/png" />
+          <p class="muted">첫 인증에는 사진이 필요해요. 수정할 때 사진을 선택하지 않으면 기존 사진을 유지해요.</p>
+        </div>
+        <div><button id="manual-submit" type="submit">직접 출석 인증</button></div>
+      </form>
+      <div id="manual-msg" class="msg" role="status"></div>
+    </div>
+    <h3>오늘의 직접 인증</h3>
+    <div id="manual-entries" class="posts"></div>
   </main>
 
   <footer>대학생을 위한 GitHub 잔디 기반 팀원 모집 & 스터디 인증 플랫폼</footer>
 
   <script src="common.js?v=accounts1"></script>
   <script>
+    let manualEntries = [];
+
+    async function loadManual() {
+      try {
+        const data = await api("/api/attendance/manual/today");
+        manualEntries = data.entries;
+        const box = $("manual-entries");
+        box.replaceChildren();
+        if (!manualEntries.length) box.append(el("div", "오늘 등록된 직접 인증이 없어요.", "card muted"));
+        manualEntries.forEach((entry) => {
+          const card = el("div", undefined, "card post");
+          const author = el("a", entry.nickname, "link");
+          author.href = `profile.html?account=${encodeURIComponent(entry.identity)}`;
+          const photo = document.createElement("img");
+          photo.src = `/api/attendance/manual/${entry.id}/photo?updated=${encodeURIComponent(entry.updated_at)}`;
+          photo.alt = `${entry.nickname}님의 인증 사진`;
+          photo.loading = "lazy";
+          photo.style.maxWidth = "100%";
+          photo.style.maxHeight = "360px";
+          card.append(author, el("span", ` · ✅ 출석 · ${formatDate(entry.updated_at)}`, "muted"),
+            el("p", entry.content), photo);
+          box.append(card);
+        });
+        const own = me && manualEntries.find((entry) => entry.identity.toLowerCase() === me.toLowerCase());
+        $("manual-photo").required = !own;
+        $("manual-content").value = own ? own.content : "";
+        $("manual-submit").textContent = own ? "오늘 인증 수정" : "직접 출석 인증";
+      } catch (err) {
+        $("manual-entries").replaceChildren(el("div", err.message, "card msg error"));
+      }
+    }
+
+    function readPhoto(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",", 2)[1]);
+        reader.onerror = () => reject(new Error("사진을 읽을 수 없어요. 다시 선택해 주세요."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    $("manual-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const file = $("manual-photo").files[0];
+      const msg = $("manual-msg");
+      if (file && file.size > 2 * 1024 * 1024) {
+        msg.className = "msg error";
+        msg.textContent = "사진은 2MB 이하로 올려 주세요.";
+        return;
+      }
+      $("manual-submit").disabled = true;
+      msg.className = "msg";
+      msg.textContent = "저장 중...";
+      try {
+        const photo = file ? await readPhoto(file) : null;
+        await api("/api/attendance/manual/today", {
+          method: "PUT", body: { content: $("manual-content").value.trim(), photo },
+        });
+        $("manual-photo").value = "";
+        msg.textContent = "오늘의 직접 출석 인증을 저장했어요.";
+        await loadManual();
+      } catch (err) {
+        msg.className = "msg error";
+        msg.textContent = err.message;
+      } finally {
+        $("manual-submit").disabled = false;
+      }
+    });
+
+    meReady.then(() => {
+      $("manual-form").classList.toggle("hidden", !me);
+      $("manual-login").classList.toggle("hidden", Boolean(me));
+      loadManual();
+    });
+
     // 서버가 돌려준 오늘 출석 결과를 아이디별로 들고 있어요.
     let results = {};
 
