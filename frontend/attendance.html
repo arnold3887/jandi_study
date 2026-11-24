@@ -19,13 +19,16 @@
   </header>
 
   <main>
-    <h2>Daily Commit 출석 인증</h2>
-    <p class="desc">GitHub Push 자동 인증 또는 공부 내용과 사진으로 직접 인증할 수 있어요. 날짜는 한국 시간 기준입니다.</p>
+    <div class="page-intro">
+      <div><span class="eyebrow">공부 기록</span><h2>오늘의 출석을 확인해요</h2>
+        <p class="desc">GitHub Push 또는 공부한 내용과 사진으로 인증할 수 있어요. 한국 시간 기준입니다.</p></div>
+      <div class="intro-icon" aria-hidden="true">02</div>
+    </div>
     <div class="card">
       <h3>내 출석 잔디 · 최근 30일</h3>
       <div id="attendance-graph"><p class="muted">로그인하면 내 출석 잔디를 볼 수 있어요.</p></div>
     </div>
-    <h3>GitHub Push 자동 인증</h3>
+    <h3 class="section-title">GitHub Push 자동 인증</h3>
     <p class="desc">팀원 GitHub 아이디를 등록한 뒤 확인해요. 직접 인증도 반영하려면 해당 사이트 계정에 GitHub를 연결해야 해요. 팀원 추가/삭제는 로그인이 필요해요.</p>
     <div class="card">
       <form id="member-form" class="row">
@@ -39,7 +42,7 @@
         <tbody id="members"></tbody>
       </table>
     </div>
-    <h3 style="margin-top:24px">직접 출석 인증</h3>
+    <h3 class="section-title">직접 출석 인증</h3>
     <p class="desc">공부한 내용과 사진을 제출하면 승인 없이 출석 처리돼요. 내용과 사진은 누구나 볼 수 있고, 같은 날 본인 인증을 수정할 수 있어요.</p>
     <div class="card">
       <p id="manual-login" class="muted">직접 인증하려면 로그인해 주세요.</p>
@@ -57,7 +60,7 @@
       </form>
       <div id="manual-msg" class="msg" role="status"></div>
     </div>
-    <h3>오늘의 직접 인증</h3>
+    <h3 class="section-title">오늘의 직접 인증</h3>
     <div id="manual-entries" class="posts"></div>
   </main>
 

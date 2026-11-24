@@ -6,7 +6,7 @@
   <title>팀원 모집 게시판 - 잔디 스터디</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body class="board-page">
   <header>
     <div class="header-inner">
       <a class="logo" href="index.html">🌱 잔디 스터디</a>
@@ -19,11 +19,14 @@
   </header>
 
   <main>
-    <h2>팀원 모집 게시판</h2>
-    <p class="desc">역할별로 팀원을 모집해요. (로그인하면 글을 쓸 수 있고, 내가 쓴 글만 수정/삭제할 수 있어요)</p>
+    <div class="page-intro">
+      <div><span class="eyebrow">스터디 모집</span><h2>함께할 팀원을 찾아요</h2>
+        <p class="desc">관심 있는 역할을 고르고 모집글을 살펴보세요.</p></div>
+      <div class="intro-icon" aria-hidden="true">01</div>
+    </div>
 
     <div class="toolbar">
-      <select id="filter-role">
+      <div class="filter-group"><label for="filter-role">모집 역할</label><select id="filter-role">
         <option value="">전체 역할</option>
         <option>프론트엔드</option>
         <option>백엔드</option>
@@ -31,11 +34,12 @@
         <option>기획</option>
         <option>데이터/AI</option>
         <option>기타</option>
-      </select>
+      </select></div>
       <button id="btn-new">+ 모집글 작성</button>
     </div>
 
     <div id="post-form-wrap" class="card hidden" style="margin-bottom:16px">
+      <div class="form-heading"><span class="eyebrow">모집글 작성</span><h3>함께할 스터디를 소개해요</h3><p class="desc">모집할 역할과 스터디 내용을 적어주세요.</p></div>
       <form id="post-form" class="form-grid">
         <input type="hidden" id="f-id" />
         <div>
@@ -77,6 +81,7 @@
       </form>
     </div>
 
+    <div class="list-heading"><div><h3>모집글</h3><p>새로 올라온 글부터 보여드려요.</p></div><span>최신순</span></div>
     <div id="posts" class="posts"></div>
   </main>
 
@@ -168,7 +173,7 @@
       posts.forEach((p) => {
         const card = el("div", undefined, "card post");
         const head = el("h4", p.title);
-        const meta = el("div");
+        const meta = el("div", undefined, "post-meta");
         meta.append(el("span", p.role, "tag"), el("span", `${p.author_name} · ${formatDate(p.created_at)}`, "muted"));
         const actions = el("div", undefined, "post-actions");
 

@@ -18,20 +18,44 @@
     </div>
   </header>
 
-  <main>
-    <h2>대학생을 위한 GitHub 잔디 기반 팀원 모집 & 스터디 인증</h2>
-    <p class="desc">상단 메뉴나 아래 카드를 눌러 원하는 화면으로 이동해요.</p>
-    <div class="home-cards">
-      <a href="profile.html">
-        <div class="card"><div class="icon">👤</div><h4>프로필 조회</h4><p class="desc">GitHub 프로필, 잔디, 주 사용 언어, 최근 커밋을 확인해요.</p></div>
-      </a>
-      <a href="board.html">
-        <div class="card"><div class="icon">📋</div><h4>팀원 모집 게시판</h4><p class="desc">역할별로 팀원을 모집하고 오픈채팅으로 연결해요.</p></div>
-      </a>
+  <main class="home-main">
+    <section class="home-hero" aria-labelledby="home-title">
+      <div class="hero-copy">
+        <span class="eyebrow">대학생을 위한 스터디 커뮤니티</span>
+        <h1 id="home-title">같이 공부할<br /><span>사람을 찾고 있다면.</span></h1>
+        <p>함께할 팀원을 만나고, 오늘 공부한 내용을 기록해요.</p>
+        <div class="hero-actions">
+          <a class="hero-button" href="board.html">모집글 보러 가기 <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-art-label">JANDI STUDY <span>01 — 30</span></div>
+        <div class="hero-art-title">함께하는 공부를<br />매일 한 칸씩.</div>
+        <div class="grass-pattern">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <div class="hero-art-foot">출석으로 쌓아가는 나의 기록</div>
+      </div>
+    </section>
+    <section class="home-explore" aria-labelledby="explore-title">
+      <div class="home-explore-intro">
+        <span class="eyebrow">잔디스터디 사용하기</span>
+        <h2 id="explore-title">함께할 사람을 만나고,<br />공부를 이어가요.</h2>
+        <p>처음이라면 모집 게시판부터 둘러보세요.</p>
+        <a href="board.html" class="home-text-link">모집 게시판 보기 <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="home-links">
       <a href="attendance.html">
-        <div class="card"><div class="icon">✅</div><h4>Daily Commit 출석 인증</h4><p class="desc">스터디 팀원의 오늘 커밋 여부로 출석을 확인해요.</p></div>
+        <span class="home-link-number">01</span><span><strong>오늘의 출석 인증</strong><small>공부한 내용이나 GitHub Push를 기록해요.</small></span><span class="home-link-arrow" aria-hidden="true">↗</span>
       </a>
-    </div>
+      <a href="profile.html">
+        <span class="home-link-number">02</span><span><strong>프로필 살펴보기</strong><small>나와 팀원의 소개와 출석 잔디를 확인해요.</small></span><span class="home-link-arrow" aria-hidden="true">↗</span>
+      </a>
+      </div>
+    </section>
   </main>
 
   <footer>대학생을 위한 GitHub 잔디 기반 팀원 모집 & 스터디 인증 플랫폼</footer>
