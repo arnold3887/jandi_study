@@ -11,7 +11,17 @@ from database import get_conn
 
 router = APIRouter(prefix="/api/posts", tags=["posts"])
 
-Role = Literal["프론트엔드", "백엔드", "디자인", "기획", "데이터/AI", "기타"]
+Role = Literal[
+    "프론트엔드",
+    "백엔드",
+    "디자인",
+    "기획",
+    "데이터/AI",
+    "발표자료",
+    "자료조사",
+    "발표",
+    "기타",
+]
 
 
 class PostIn(BaseModel):
